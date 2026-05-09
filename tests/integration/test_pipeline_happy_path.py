@@ -7,6 +7,8 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from fiction_codex.cli import app
+from fiction_codex.paths import TaskPaths
+from fiction_codex.workers.writer import write_batch
 
 
 def test_cli_has_run_command() -> None:
@@ -37,3 +39,19 @@ def test_cli_run_command_smoke() -> None:
     assert result.returncode == 0, result.stderr
     assert "task_dir=sample-task" in result.stdout
     assert "source_txt=chapter1.txt" in result.stdout
+
+
+def test_write_batch_creates_markdown_chapters(tmp_path: Path) -> None:
+    task_paths = TaskPaths.from_root(tmp_path / "task")
+    task_paths.ensure_dirs()
+
+    write_batch(
+        book_title="修罗剑神",
+        batch_start=1,
+        batch_end=3,
+        task_paths=task_paths,
+    )
+
+    chapter = task_paths.chapters_dir / "修罗剑神.ch01.md"
+    assert chapter.exists()
+    assert "status: draft" in chapter.read_text(encoding="utf-8")
