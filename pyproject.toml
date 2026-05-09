@@ -15,6 +15,9 @@ dependencies = [
     "typer",
 ]
 
+[project.scripts]
+fiction-codex = "fiction_codex.cli:main"
+
 [project.optional-dependencies]
 dev = [
     "pytest",
