@@ -1,6 +1,6 @@
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class PipelineStage(str, Enum):
@@ -25,7 +25,9 @@ class ChapterState(str, Enum):
 
 
 class TaskConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     task_dir: str
     source_txt: str
-    chapter_target: int = 60
-    batch_size: int = 3
+    chapter_target: int = Field(default=60, ge=1)
+    batch_size: int = Field(default=3, ge=1)
