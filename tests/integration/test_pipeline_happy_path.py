@@ -4,6 +4,17 @@ import subprocess
 import sysconfig
 from pathlib import Path
 
+from typer.testing import CliRunner
+
+from fiction_codex.cli import app
+
+
+def test_cli_has_run_command() -> None:
+    runner = CliRunner()
+    result = runner.invoke(app, ["--help"])
+    assert result.exit_code == 0
+    assert "run" in result.stdout
+
 
 def _find_cli_executable() -> str:
     script_name = "fiction-codex.exe" if os.name == "nt" else "fiction-codex"
