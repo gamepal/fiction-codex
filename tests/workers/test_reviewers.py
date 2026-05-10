@@ -1,6 +1,8 @@
 from pathlib import Path
 
+from fiction_codex.models.reviews import ReviewIssue, ReviewReport, ReviewStatus
 from fiction_codex.paths import TaskPaths
+from fiction_codex.workers.reviser import choose_revision_mode
 from fiction_codex.workers.review_continuity import review_continuity_batch
 from fiction_codex.workers.review_mechanical import review_mechanical_batch
 from fiction_codex.workers.review_style import review_style_batch
@@ -39,3 +41,13 @@ def test_review_continuity_batch_persists_json_artifact(tmp_path: Path) -> None:
     assert report.status.value == "pass"
     assert report.score == 90
     assert task_paths.quality_dir.joinpath("continuity_review_ch01-01.json").exists()
+
+
+def test_choose_revision_mode_returns_batch_rewrite_for_continuity_failure() -> None:
+    report = ReviewReport(
+        kind="continuity",
+        batch_label="ch01-03",
+        status=ReviewStatus.FAIL,
+        issues=[ReviewIssue(code="timeline-conflict", message="Order mismatch")],
+    )
+    assert choose_revision_mode(report) == "rewrite-batch"
