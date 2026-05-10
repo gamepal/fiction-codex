@@ -1,9 +1,8 @@
 from fiction_codex.models.reviews import ReviewReport, ReviewStatus
 from fiction_codex.paths import TaskPaths
-from fiction_codex.workers.review_mechanical import _build_batch_label
 
 
 def review_style_batch(task_paths: TaskPaths, chapter_numbers: list[int]) -> ReviewReport:
-    report = ReviewReport(kind="style", batch_label=_build_batch_label(chapter_numbers), status=ReviewStatus.PASS, score=85)
+    report = ReviewReport(kind="style", batch_label=f"ch{chapter_numbers[0]:02d}-{chapter_numbers[-1]:02d}", status=ReviewStatus.PASS, score=85)
     (task_paths.quality_dir / f"style_review_{report.batch_label}.json").write_text(report.model_dump_json(indent=2), encoding="utf-8")
     return report
