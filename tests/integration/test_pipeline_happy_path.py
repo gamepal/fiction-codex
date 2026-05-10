@@ -1,8 +1,7 @@
-import os
-import shutil
 import subprocess
-import sysconfig
 from pathlib import Path
+import os
+import sys
 
 from typer.testing import CliRunner
 
@@ -16,24 +15,21 @@ def test_cli_has_run_command() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
     assert "run" in result.stdout
-
-
-def _find_cli_executable() -> str:
-    script_name = "fiction-codex.exe" if os.name == "nt" else "fiction-codex"
-    found = shutil.which("fiction-codex")
-    if found is not None:
-        return found
-
-    fallback = Path(sysconfig.get_path("scripts")) / script_name
-    return str(fallback)
-
-
 def test_cli_run_command_smoke() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    env = os.environ.copy()
+    pythonpath_parts = [str(repo_root / "src")]
+    if existing_pythonpath := env.get("PYTHONPATH"):
+        pythonpath_parts.append(existing_pythonpath)
+    env["PYTHONPATH"] = os.pathsep.join(pythonpath_parts)
+
     result = subprocess.run(
-        [_find_cli_executable(), "run", "sample-task", "chapter1.txt"],
+        [sys.executable, "-m", "fiction_codex.cli", "run", "sample-task", "chapter1.txt"],
         capture_output=True,
         text=True,
         check=False,
+        cwd=repo_root,
+        env=env,
     )
 
     assert result.returncode == 0, result.stderr
@@ -52,6 +48,21 @@ def test_write_batch_creates_markdown_chapters(tmp_path: Path) -> None:
         task_paths=task_paths,
     )
 
+    expected_names = [
+        "修罗剑神.ch01.md",
+        "修罗剑神.ch02.md",
+        "修罗剑神.ch03.md",
+    ]
+    assert sorted(path.name for path in task_paths.chapters_dir.iterdir()) == expected_names
+
     chapter = task_paths.chapters_dir / "修罗剑神.ch01.md"
     assert chapter.exists()
-    assert "status: draft" in chapter.read_text(encoding="utf-8")
+    assert chapter.read_text(encoding="utf-8") == (
+        "---\n"
+        "chapter: 1\n"
+        "volume: 1\n"
+        "status: draft\n"
+        "---\n\n"
+        "# 第01章\n\n"
+        "这里是自动生成章节占位正文。\n"
+    )
