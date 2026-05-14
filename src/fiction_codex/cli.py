@@ -33,8 +33,8 @@ def validate(
 @app.command()
 def assemble(
     task_dir: Path = typer.Option(..., "--task-dir"),
-    source: Path = typer.Option(Path("source.txt"), "--source"),
-    book_title: str = typer.Option("novel", "--book-title"),
+    source: Path = typer.Option(..., "--source"),
+    book_title: str = typer.Option(..., "--book-title"),
 ) -> None:
     config = TaskConfig(
         task_dir=str(task_dir),

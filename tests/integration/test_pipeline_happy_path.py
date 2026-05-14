@@ -37,3 +37,18 @@ def test_cli_run_creates_final_text(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     assert "pipeline complete" in result.stdout
     assert (task_dir / "novel_final.txt").exists()
+
+
+def test_cli_assemble_requires_source_and_book_title(tmp_path: Path) -> None:
+    runner = CliRunner()
+    task_dir = tmp_path / "task"
+
+    missing_option_result = runner.invoke(app, ["assemble", "--task-dir", str(task_dir)])
+    help_result = runner.invoke(app, ["assemble", "--help"])
+
+    assert missing_option_result.exit_code != 0
+    assert "--source" in missing_option_result.output
+    assert help_result.exit_code == 0
+    assert "--source" in help_result.output
+    assert "--book-title" in help_result.output
+    assert help_result.output.count("[required]") >= 3
