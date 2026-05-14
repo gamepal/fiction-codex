@@ -46,7 +46,7 @@ def test_run_configured_pipeline_executes_pilot_before_remaining_batches(
     tmp_path: Path,
 ) -> None:
     config = _config(tmp_path, chapter_target=5)
-    backend = SequenceBackend(["干净正文\n"] * 5)
+    backend = SequenceBackend(["干净正文" * 400] * 5)
 
     run_configured_pipeline(config=config, backend=backend)
 
@@ -61,7 +61,7 @@ def test_run_configured_pipeline_executes_pilot_before_remaining_batches(
 
 def test_pipeline_writes_state_events_and_agent_call_logs(tmp_path: Path) -> None:
     config = _config(tmp_path, chapter_target=3)
-    backend = SequenceBackend(["干净正文\n"] * 3)
+    backend = SequenceBackend(["干净正文" * 400] * 3)
 
     run_configured_pipeline(config=config, backend=backend)
 

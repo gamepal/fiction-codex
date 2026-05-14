@@ -16,6 +16,7 @@ from fiction_codex.workers.regression import run_regression
 from fiction_codex.workers.reviser import choose_revision_mode, revise_batch, write_rewrite_report
 from fiction_codex.workers.satellite import update_satellites
 from fiction_codex.workers.stage1_assets import build_stage1_assets
+from fiction_codex.workers.word_budget import rebalance_remaining_targets
 from fiction_codex.workers.writer import write_batch
 
 
@@ -293,6 +294,17 @@ def run_stage2_batch(
         chapter_numbers=chapter_numbers,
         needs_human_review=needs_human_review,
     )
+    budget_result = rebalance_remaining_targets(config=config, task_paths=task_paths)
+    if not budget_result.possible:
+        needs_human_review = True
+        append_event(
+            task_paths,
+            event="word-budget-impossible",
+            stage=PipelineStage.STAGE_2,
+            status=BatchStatus.NEEDS_HUMAN_REVIEW,
+            message=budget_result.reason,
+            metadata={"batch_id": batch_id},
+        )
     final_status = (
         BatchStatus.NEEDS_HUMAN_REVIEW.value
         if needs_human_review

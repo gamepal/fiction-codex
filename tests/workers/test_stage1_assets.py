@@ -49,3 +49,19 @@ def test_stage1_creates_canonical_documents_and_60_planned_chapters(tmp_path: Pa
     assert read_json(paths.batch_state_path) == {"batches": []}
     assert read_json(paths.foreshadowing_deps_path)["foreshadowing"] == []
     assert read_json(paths.rhythm_log_path)["chapters"] == []
+
+
+def test_stage1_writes_target_chars_for_every_chapter(tmp_path: Path) -> None:
+    source = tmp_path / "source.txt"
+    source.write_text("第一章 起风了\n正文", encoding="utf-8")
+    paths = TaskPaths.from_root(tmp_path / "task")
+    config = TaskConfig(task_dir=str(paths.root), source_txt=str(source), book_title="演示小说")
+
+    build_stage1_assets(config=config, task_paths=paths)
+
+    state = read_json(paths.completed_chapters_path)
+    targets = [chapter["target_chars"] for chapter in state["chapters"]]
+    assert len(targets) == 60
+    assert min(targets) >= 1100
+    assert max(targets) <= 2500
+    assert 70_000 <= sum(targets) <= 150_000

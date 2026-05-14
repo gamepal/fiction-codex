@@ -1,6 +1,7 @@
 from fiction_codex.io.files import write_json, write_text
 from fiction_codex.models.pipeline import ChapterStatus, TaskConfig
 from fiction_codex.paths import TaskPaths
+from fiction_codex.workers.word_budget import allocate_chapter_targets
 
 
 _CANONICAL_MARKDOWN_DOCS = {
@@ -13,15 +14,17 @@ _CANONICAL_MARKDOWN_DOCS = {
 }
 
 
-def _planned_chapters(chapter_target: int) -> list[dict[str, object]]:
+def _planned_chapters(config: TaskConfig) -> list[dict[str, object]]:
+    targets = allocate_chapter_targets(config)
     return [
         {
             "chapter_number": chapter_number,
             "title": "",
             "status": ChapterStatus.PLANNED.value,
             "deps": [] if chapter_number == 1 else [chapter_number - 1],
+            "target_chars": targets[chapter_number],
         }
-        for chapter_number in range(1, chapter_target + 1)
+        for chapter_number in range(1, config.chapter_target + 1)
     ]
 
 
@@ -66,7 +69,7 @@ def build_stage1_assets(config: TaskConfig, task_paths: TaskPaths) -> None:
         task_paths.completed_chapters_path,
         {
             "chapter_count": config.chapter_target,
-            "chapters": _planned_chapters(config.chapter_target),
+            "chapters": _planned_chapters(config),
         },
     )
     write_json(
