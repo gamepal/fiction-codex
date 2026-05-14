@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from fiction_codex.io.files import read_json, read_text, write_json, write_text
 from fiction_codex.paths import TaskPaths
 
 
@@ -27,6 +28,19 @@ def test_task_paths_expose_canonical_files(tmp_path: Path) -> None:
     assert paths.original_source_path == tmp_path / "task" / "research" / "source.original.txt"
     assert paths.cleaned_source_path == tmp_path / "task" / "research" / "source.cleaned.txt"
     assert paths.source_index_path == tmp_path / "task" / "research" / "source_index.json"
+    assert paths.rhythm_log_path == tmp_path / "task" / "tracking" / "rhythm_log.json"
+    assert paths.foreshadowing_deps_path == tmp_path / "task" / "tracking" / "foreshadowing_deps.json"
     assert paths.final_text_path == tmp_path / "task" / "novel_final.txt"
     assert paths.chapter_path(1).name == "chapter_001.txt"
     assert paths.handoff_path(1).name == "handoff_batch_001.md"
+
+
+def test_utf8_file_helpers_round_trip_chinese_content(tmp_path: Path) -> None:
+    text_path = tmp_path / "nested" / "chapter.txt"
+    json_path = tmp_path / "nested" / "metadata.json"
+
+    write_text(text_path, "第一章 起风了")
+    write_json(json_path, {"title": "演示小说", "tags": ["修真", "复写"]})
+
+    assert read_text(text_path) == "第一章 起风了"
+    assert read_json(json_path) == {"title": "演示小说", "tags": ["修真", "复写"]}

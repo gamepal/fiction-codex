@@ -7,7 +7,7 @@ from fiction_codex.models.pipeline import (
     PipelineStage,
     TaskConfig,
 )
-from fiction_codex.models.reviews import ReviewStatus
+from fiction_codex.models.reviews import RegressionReport, ReviewIssue, ReviewReport, ReviewStatus
 
 
 def test_task_config_defaults_match_prd() -> None:
@@ -68,3 +68,88 @@ def test_pipeline_statuses_use_prd_values() -> None:
     assert ReviewStatus.PASS.value == "PASS"
     assert ReviewStatus.WARN.value == "WARN"
     assert ReviewStatus.FAIL.value == "FAIL"
+
+
+def test_review_issue_json_dump_preserves_warn_status() -> None:
+    issue = ReviewIssue(
+        code="tone-drift",
+        message="Voice shifted in the middle of the chapter",
+        severity=ReviewStatus.WARN,
+        chapter_number=2,
+    )
+
+    assert issue.model_dump(mode="json") == {
+        "code": "tone-drift",
+        "message": "Voice shifted in the middle of the chapter",
+        "severity": "WARN",
+        "chapter": None,
+        "chapter_number": 2,
+    }
+
+
+def test_review_report_json_dump_preserves_pass_and_warn_statuses() -> None:
+    report = ReviewReport(
+        kind="style",
+        batch_label="ch01-02",
+        status=ReviewStatus.PASS,
+        score=92,
+        issues=[
+            ReviewIssue(
+                code="minor-rhythm",
+                message="One transition is abrupt",
+                severity=ReviewStatus.WARN,
+                chapter_number=1,
+            )
+        ],
+        summary="Ready for archive",
+    )
+
+    assert report.model_dump(mode="json") == {
+        "kind": "style",
+        "batch_label": "ch01-02",
+        "status": "PASS",
+        "score": 92,
+        "issues": [
+            {
+                "code": "minor-rhythm",
+                "message": "One transition is abrupt",
+                "severity": "WARN",
+                "chapter": None,
+                "chapter_number": 1,
+            }
+        ],
+        "summary": "Ready for archive",
+    }
+
+
+def test_regression_report_json_dump_preserves_fail_statuses() -> None:
+    report = RegressionReport(
+        batch_label="ch03-04",
+        status=ReviewStatus.FAIL,
+        passed_checks=["chapter-count"],
+        failed_checks=[
+            ReviewIssue(
+                code="continuity-break",
+                message="Dependency was contradicted",
+                severity=ReviewStatus.FAIL,
+                chapter_number=4,
+            )
+        ],
+        summary="Requires rewrite",
+    )
+
+    assert report.model_dump(mode="json") == {
+        "batch_label": "ch03-04",
+        "status": "FAIL",
+        "passed_checks": ["chapter-count"],
+        "failed_checks": [
+            {
+                "code": "continuity-break",
+                "message": "Dependency was contradicted",
+                "severity": "FAIL",
+                "chapter": None,
+                "chapter_number": 4,
+            }
+        ],
+        "summary": "Requires rewrite",
+    }
