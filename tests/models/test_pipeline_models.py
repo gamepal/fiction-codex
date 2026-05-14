@@ -3,6 +3,7 @@ from pydantic import ValidationError
 
 from fiction_codex.models.pipeline import (
     BatchStatus,
+    ChapterRecord,
     ChapterStatus,
     PipelineStage,
     TaskConfig,
@@ -37,6 +38,21 @@ def test_task_config_rejects_invalid_batch_size() -> None:
             book_title="演示小说",
             batch_size=0,
         )
+
+
+def test_chapter_record_accepts_stage1_numeric_deps() -> None:
+    record = ChapterRecord.model_validate(
+        {
+            "chapter_number": 2,
+            "title": "",
+            "status": "PLANNED",
+            "deps": [1],
+        }
+    )
+
+    assert record.chapter_number == 2
+    assert record.status == ChapterStatus.PLANNED
+    assert record.deps == [1]
 
 
 def test_pipeline_statuses_use_prd_values() -> None:

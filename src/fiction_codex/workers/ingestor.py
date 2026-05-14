@@ -14,7 +14,10 @@ class IngestResult(BaseModel):
     total_chars: int
 
 
-_CHAPTER_HEADING = re.compile(r"^第([一二三四五六七八九十百千零〇两\d]+)章[^\n]*$", re.MULTILINE)
+_CHAPTER_HEADING = re.compile(
+    r"^[ \t\u3000]*第\s*([一二三四五六七八九十百千万零〇两\d]+)\s*章[^\n]*$",
+    re.MULTILINE,
+)
 
 
 def _normalize_source(text: str) -> str:

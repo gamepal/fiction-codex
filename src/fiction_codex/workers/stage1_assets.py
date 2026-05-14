@@ -10,10 +10,6 @@ _CANONICAL_MARKDOWN_DOCS = {
     "char_profiles.md": "# Character Profiles\n\n",
     "plot_threads.md": "# Plot Threads\n\n",
     "chapter_summaries.md": "# Chapter Summaries\n\n",
-    "outline_vol_1.md": "# Outline Volume 1\n\n",
-    "outline_vol_2.md": "# Outline Volume 2\n\n",
-    "outline_vol_3.md": "# Outline Volume 3\n\n",
-    "outline_vol_4.md": "# Outline Volume 4\n\n",
 }
 
 
@@ -29,11 +25,35 @@ def _planned_chapters(chapter_target: int) -> list[dict[str, object]]:
     ]
 
 
+def _outline_volume_content(volume_number: int, chapter_target: int) -> str:
+    start = ((volume_number - 1) * 15) + 1
+    end = min(volume_number * 15, chapter_target)
+    lines = [f"# Outline Volume {volume_number}", ""]
+
+    for chapter_number in range(start, end + 1):
+        deps = "none" if chapter_number == 1 else f"Ch {chapter_number - 1:03d}"
+        lines.extend(
+            [
+                f"## Ch {chapter_number:03d}",
+                f"- Deps: {deps}",
+                "- Summary: TBD",
+                "",
+            ]
+        )
+
+    return "\n".join(lines)
+
+
 def build_stage1_assets(config: TaskConfig, task_paths: TaskPaths) -> None:
     task_paths.ensure_dirs()
 
     for filename, content in _CANONICAL_MARKDOWN_DOCS.items():
         write_text(task_paths.documents_dir / filename, content)
+    for volume_number in range(1, 5):
+        write_text(
+            task_paths.documents_dir / f"outline_vol_{volume_number}.md",
+            _outline_volume_content(volume_number, config.chapter_target),
+        )
 
     write_json(
         task_paths.documents_dir / "foreshadowing_registry.json",

@@ -33,6 +33,13 @@ def test_stage1_creates_canonical_documents_and_60_planned_chapters(tmp_path: Pa
     for name in required_docs:
         assert (paths.documents_dir / name).exists()
 
+    outline_vol_1 = (paths.documents_dir / "outline_vol_1.md").read_text(encoding="utf-8")
+    outline_vol_4 = (paths.documents_dir / "outline_vol_4.md").read_text(encoding="utf-8")
+    assert outline_vol_1.count("## Ch ") == 15
+    assert "- Deps: none" in outline_vol_1
+    assert "- Deps: Ch 001" in outline_vol_1
+    assert "## Ch 060" in outline_vol_4
+
     completed = read_json(paths.completed_chapters_path)
     assert len(completed["chapters"]) == 60
     assert completed["chapters"][0]["status"] == ChapterStatus.PLANNED.value
