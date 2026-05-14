@@ -32,7 +32,7 @@ def test_task_paths_expose_canonical_files(tmp_path: Path) -> None:
     assert paths.foreshadowing_deps_path == tmp_path / "task" / "tracking" / "foreshadowing_deps.json"
     assert paths.final_text_path == tmp_path / "task" / "novel_final.txt"
     assert paths.chapter_path(1).name == "chapter_001.txt"
-    assert paths.handoff_path(1).name == "handoff_batch_001.md"
+    assert paths.handoff_path(1) == tmp_path / "task" / "tracking" / "handoff_batch_001.md"
 
 
 def test_utf8_file_helpers_round_trip_chinese_content(tmp_path: Path) -> None:

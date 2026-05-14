@@ -86,4 +86,4 @@ class TaskPaths:
         return self.chapters_dir / f"chapter_{chapter_number:03d}.txt"
 
     def handoff_path(self, batch_number: int) -> Path:
-        return self.documents_dir / f"handoff_batch_{batch_number:03d}.md"
+        return self.tracking_dir / f"handoff_batch_{batch_number:03d}.md"
