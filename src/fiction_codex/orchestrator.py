@@ -1,36 +1,87 @@
 from pathlib import Path
 
+from fiction_codex.agents import AgentBackend, DeterministicAgentBackend
+from fiction_codex.io.files import write_json
+from fiction_codex.models.pipeline import TaskConfig
+from fiction_codex.models.reviews import ReviewStatus
 from fiction_codex.paths import TaskPaths
-from fiction_codex.workers.assembler import assemble_final_markdown
-from fiction_codex.workers.constraints import build_constraints
-from fiction_codex.workers.exporter import export_docx_bundle
-from fiction_codex.workers.extractor import extract_assets
+from fiction_codex.workers.handoff import write_handoff
 from fiction_codex.workers.ingestor import ingest_txt
-from fiction_codex.workers.planner import build_plan_bundle
-from fiction_codex.workers.review_continuity import review_continuity_batch
-from fiction_codex.workers.review_mechanical import review_mechanical_batch
-from fiction_codex.workers.review_style import review_style_batch
+from fiction_codex.workers.quality_gate import run_quality_gate
+from fiction_codex.workers.regression import run_regression
+from fiction_codex.workers.reviser import choose_revision_mode
+from fiction_codex.workers.satellite import update_satellites
+from fiction_codex.workers.stage1_assets import build_stage1_assets
 from fiction_codex.workers.writer import write_batch
 
 
-def run_pipeline(task_root: Path, source_txt: Path, book_title: str) -> None:
-    task_paths = TaskPaths.from_root(task_root)
+def run_stage1(config: TaskConfig, task_paths: TaskPaths) -> None:
     task_paths.ensure_dirs()
-    ingest_txt(source_txt=source_txt, task_paths=task_paths)
-    extract_assets(book_title=book_title, task_paths=task_paths)
-    build_plan_bundle(book_title=book_title, task_paths=task_paths)
-    build_constraints(task_paths=task_paths)
-    for batch_start in range(1, 61, 3):
-        batch_end = min(batch_start + 2, 60)
-        chapter_numbers = list(range(batch_start, batch_end + 1))
-        write_batch(
-            book_title=book_title,
-            batch_start=batch_start,
-            batch_end=batch_end,
+    write_json(task_paths.config_path, config.model_dump(mode="json"))
+    ingest_txt(source_txt=Path(config.source_txt), task_paths=task_paths)
+    build_stage1_assets(config=config, task_paths=task_paths)
+
+
+def run_stage2_batch(
+    config: TaskConfig,
+    task_paths: TaskPaths,
+    batch_id: int,
+    chapter_numbers: list[int],
+    backend: AgentBackend,
+) -> None:
+    write_batch(
+        config=config,
+        task_paths=task_paths,
+        chapter_numbers=chapter_numbers,
+        backend=backend,
+    )
+    quality = run_quality_gate(
+        task_paths=task_paths,
+        batch_id=batch_id,
+        chapter_numbers=chapter_numbers,
+    )
+    revision_mode = choose_revision_mode(quality)
+    needs_human_review = False
+    if revision_mode == "rewrite-batch" and config.stage2_max_rewrites == 0:
+        needs_human_review = True
+    elif quality.status == ReviewStatus.FAIL:
+        needs_human_review = True
+
+    regression = run_regression(
+        task_paths=task_paths,
+        batch_id=batch_id,
+        chapter_numbers=chapter_numbers,
+    )
+    if regression.status == ReviewStatus.FAIL:
+        raise RuntimeError(f"Regression failed for batch {batch_id:03d}")
+
+    update_satellites(
+        task_paths=task_paths,
+        batch_id=batch_id,
+        chapter_numbers=chapter_numbers,
+        needs_human_review=needs_human_review,
+    )
+    write_handoff(task_paths=task_paths, batch_id=batch_id, chapter_numbers=chapter_numbers)
+
+
+def run_pipeline(task_root: Path, source_txt: Path, book_title: str) -> None:
+    config = TaskConfig(
+        task_dir=str(task_root),
+        source_txt=str(source_txt),
+        book_title=book_title,
+    )
+    task_paths = TaskPaths.from_root(task_root)
+    backend = DeterministicAgentBackend()
+
+    run_stage1(config=config, task_paths=task_paths)
+    batch_id = 1
+    for start in range(1, config.chapter_target + 1, config.batch_size):
+        end = min(start + config.batch_size - 1, config.chapter_target)
+        run_stage2_batch(
+            config=config,
             task_paths=task_paths,
+            batch_id=batch_id,
+            chapter_numbers=list(range(start, end + 1)),
+            backend=backend,
         )
-        review_mechanical_batch(task_paths=task_paths, chapter_numbers=chapter_numbers)
-        review_style_batch(task_paths=task_paths, chapter_numbers=chapter_numbers)
-        review_continuity_batch(task_paths=task_paths, chapter_numbers=chapter_numbers)
-    final_md = assemble_final_markdown(book_title=book_title, task_paths=task_paths, chapter_count=60)
-    export_docx_bundle(book_title=book_title, task_paths=task_paths, final_md=final_md)
+        batch_id += 1
