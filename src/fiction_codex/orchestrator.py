@@ -1,8 +1,8 @@
 from pathlib import Path
 
 from fiction_codex.agents import AgentBackend, DeterministicAgentBackend
-from fiction_codex.io.files import write_json
-from fiction_codex.models.pipeline import TaskConfig
+from fiction_codex.io.files import read_json, write_json
+from fiction_codex.models.pipeline import BatchStatus, TaskConfig
 from fiction_codex.models.reviews import ReviewStatus
 from fiction_codex.paths import TaskPaths
 from fiction_codex.workers.handoff import write_handoff
@@ -22,6 +22,42 @@ def run_stage1(config: TaskConfig, task_paths: TaskPaths) -> None:
     build_stage1_assets(config=config, task_paths=task_paths)
 
 
+def _set_batch_state(
+    task_paths: TaskPaths,
+    batch_id: int,
+    chapter_numbers: list[int],
+    status: str,
+) -> None:
+    if task_paths.batch_state_path.exists():
+        state = read_json(task_paths.batch_state_path)
+    else:
+        state = {"batches": []}
+
+    batches = state.setdefault("batches", [])
+    record = next(
+        (batch for batch in batches if batch.get("batch_id") == batch_id),
+        None,
+    )
+    if record is None:
+        record = {
+            "batch_id": batch_id,
+            "chapters": list(chapter_numbers),
+            "status": status,
+            "attempts": 0,
+        }
+        batches.append(record)
+    else:
+        record.update(
+            {
+                "chapters": list(chapter_numbers),
+                "status": status,
+            }
+        )
+        record.setdefault("attempts", 0)
+
+    write_json(task_paths.batch_state_path, state)
+
+
 def run_stage2_batch(
     config: TaskConfig,
     task_paths: TaskPaths,
@@ -29,6 +65,12 @@ def run_stage2_batch(
     chapter_numbers: list[int],
     backend: AgentBackend,
 ) -> None:
+    _set_batch_state(
+        task_paths=task_paths,
+        batch_id=batch_id,
+        chapter_numbers=chapter_numbers,
+        status=BatchStatus.RUNNING.value,
+    )
     write_batch(
         config=config,
         task_paths=task_paths,
@@ -53,6 +95,12 @@ def run_stage2_batch(
         chapter_numbers=chapter_numbers,
     )
     if regression.status == ReviewStatus.FAIL:
+        _set_batch_state(
+            task_paths=task_paths,
+            batch_id=batch_id,
+            chapter_numbers=chapter_numbers,
+            status=BatchStatus.BLOCKED.value,
+        )
         raise RuntimeError(f"Regression failed for batch {batch_id:03d}")
 
     update_satellites(
@@ -60,6 +108,16 @@ def run_stage2_batch(
         batch_id=batch_id,
         chapter_numbers=chapter_numbers,
         needs_human_review=needs_human_review,
+    )
+    _set_batch_state(
+        task_paths=task_paths,
+        batch_id=batch_id,
+        chapter_numbers=chapter_numbers,
+        status=(
+            BatchStatus.NEEDS_HUMAN_REVIEW.value
+            if needs_human_review
+            else BatchStatus.ARCHIVED.value
+        ),
     )
     write_handoff(task_paths=task_paths, batch_id=batch_id, chapter_numbers=chapter_numbers)
 
