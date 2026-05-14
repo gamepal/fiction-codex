@@ -65,6 +65,23 @@ def test_regression_fails_when_dependency_points_forward(tmp_path: Path) -> None
     assert report.failed_checks[0].code == "forward-dependency"
 
 
+def test_regression_fails_when_deps_container_is_malformed(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    _seed_state(paths)
+    paths.chapter_path(1).write_text("chapter 1\nbody", encoding="utf-8")
+    state = read_json(paths.completed_chapters_path)
+    state["chapters"][0]["deps"] = None
+    write_json(paths.completed_chapters_path, state)
+
+    report = run_regression(task_paths=paths, batch_id=1, chapter_numbers=[1])
+
+    assert report.status == ReviewStatus.FAIL
+    assert report.l2_passed is False
+    assert "l2-invalid-deps" in [issue.code for issue in report.failed_checks]
+    assert (paths.quality_dir / "regression_batch_001.json").exists()
+
+
 def test_regression_fails_when_canonical_chapter_file_missing(tmp_path: Path) -> None:
     paths = TaskPaths.from_root(tmp_path / "task")
     paths.ensure_dirs()
@@ -212,6 +229,28 @@ def test_satellite_update_fails_when_chapter_file_missing_without_mutation(tmp_p
     state = read_json(paths.completed_chapters_path)
     assert state["chapters"][0]["status"] == ChapterStatus.REVIEWING.value
     assert state["chapters"][0]["actual_chars"] == 20
+    assert not (paths.quality_dir / "satellite_review_batch_001.json").exists()
+
+
+def test_satellite_update_validates_chapter_record_before_pass_report(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    _seed_state(paths)
+    paths.chapter_path(1).write_text("chapter 1\nbody", encoding="utf-8")
+    state = read_json(paths.completed_chapters_path)
+    state["chapters"][0]["deps"] = None
+    write_json(paths.completed_chapters_path, state)
+
+    with pytest.raises(RuntimeError, match="Invalid chapter state: 001"):
+        update_satellites(
+            task_paths=paths,
+            batch_id=1,
+            chapter_numbers=[1],
+            needs_human_review=False,
+        )
+
+    state = read_json(paths.completed_chapters_path)
+    assert state["chapters"][0]["status"] == ChapterStatus.REVIEWING.value
     assert not (paths.quality_dir / "satellite_review_batch_001.json").exists()
 
 

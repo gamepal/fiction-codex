@@ -82,7 +82,20 @@ def _check_backward_dependencies(
                 )
             )
             continue
-        for dep in record.get("deps", []):
+        deps = record.get("deps", [])
+        if not isinstance(deps, list):
+            passed = False
+            issues.append(
+                ReviewIssue(
+                    code="l2-invalid-deps",
+                    message=f"Chapter {chapter_number} has malformed dependency metadata.",
+                    severity=ReviewStatus.FAIL,
+                    chapter_number=chapter_number,
+                    chapter=f"chapter_{chapter_number:03d}",
+                )
+            )
+            continue
+        for dep in deps:
             if isinstance(dep, int) and dep >= chapter_number:
                 passed = False
                 issues.append(

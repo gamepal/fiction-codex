@@ -1,5 +1,7 @@
+from pydantic import ValidationError
+
 from fiction_codex.io.files import read_json, write_json
-from fiction_codex.models.pipeline import ChapterStatus
+from fiction_codex.models.pipeline import ChapterRecord, ChapterStatus
 from fiction_codex.models.reviews import ReviewReport, ReviewStatus
 from fiction_codex.paths import TaskPaths
 
@@ -30,6 +32,7 @@ def update_satellites(
             raise RuntimeError(f"Missing chapter file: {chapter_number:03d}")
 
     rhythm = _read_json_or_default(task_paths.rhythm_log_path, {"chapters": []})
+    rhythm_entries = []
     for chapter_number in chapter_numbers:
         record = records_by_number[chapter_number]
         chapter_path = task_paths.chapter_path(chapter_number)
@@ -37,7 +40,8 @@ def update_satellites(
         record["status"] = target_status
         record["actual_chars"] = actual_chars
         record["needs_human_review"] = needs_human_review
-        rhythm.setdefault("chapters", []).append(
+        _validate_chapter_record(record, chapter_number)
+        rhythm_entries.append(
             {
                 "chapter_number": chapter_number,
                 "batch": batch_id,
@@ -46,6 +50,7 @@ def update_satellites(
             }
         )
 
+    rhythm.setdefault("chapters", []).extend(rhythm_entries)
     write_json(task_paths.completed_chapters_path, completed)
     write_json(task_paths.rhythm_log_path, rhythm)
 
@@ -64,3 +69,10 @@ def _read_json_or_default(path, default: dict) -> dict:
     if not path.exists():
         return default
     return read_json(path)
+
+
+def _validate_chapter_record(record: dict, chapter_number: int) -> None:
+    try:
+        ChapterRecord.model_validate(record)
+    except ValidationError as exc:
+        raise RuntimeError(f"Invalid chapter state: {chapter_number:03d}") from exc
