@@ -58,6 +58,7 @@ def append_agent_call(
     request: AgentRequest,
     result: AgentResult,
 ) -> None:
+    provider_metadata = _safe_provider_metadata(result.metadata)
     _append_jsonl(
         task_paths.logs_dir / "agent_calls.jsonl",
         {
@@ -68,6 +69,29 @@ def append_agent_call(
             "metadata": request.metadata,
             "score": result.score,
             "output_chars": len(result.text),
+            **provider_metadata,
+        },
+    )
+
+
+def append_agent_failure(
+    task_paths: TaskPaths,
+    *,
+    request: AgentRequest,
+    error: Exception,
+) -> None:
+    metadata = getattr(error, "metadata", {})
+    _append_jsonl(
+        task_paths.logs_dir / "agent_calls.jsonl",
+        {
+            "timestamp": _timestamp(),
+            "agent_name": request.agent_name,
+            "task": request.task,
+            "chapter": request.chapter,
+            "status": "FAIL",
+            "error_type": type(error).__name__,
+            "error_message": str(error),
+            **_safe_provider_metadata(metadata),
         },
     )
 
@@ -81,6 +105,20 @@ def _append_jsonl(path, payload: dict[str, Any]) -> None:
 
 def _timestamp() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def _safe_provider_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
+    allowed = {
+        "provider",
+        "model",
+        "status",
+        "elapsed_ms",
+        "response_id",
+        "finish_reason",
+        "usage",
+        "error_type",
+    }
+    return {key: metadata[key] for key in allowed if key in metadata}
 
 
 def _value(value: Any) -> Any:
