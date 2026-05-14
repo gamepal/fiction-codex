@@ -64,13 +64,16 @@ def validate_final_state(task_paths: TaskPaths, chapter_target: int) -> None:
     registry_path = task_paths.documents_dir / "foreshadowing_registry.json"
     if registry_path.exists():
         registry = read_json(registry_path)
-        dangling = [
+        unclosed = [
             item
             for item in _registry_items(registry)
-            if item.get("status") == "DANGLING"
+            if item.get("status") != "CLOSED"
         ]
-        if dangling:
-            raise RuntimeError(f"Dangling foreshadowing items: {len(dangling)}")
+        if unclosed:
+            statuses = sorted({str(item.get("status", "UNKNOWN")) for item in unclosed})
+            if statuses == ["DANGLING"]:
+                raise RuntimeError(f"Dangling foreshadowing items: {len(unclosed)}")
+            raise RuntimeError(f"Unclosed foreshadowing items: {len(unclosed)}")
 
 
 def assemble_final_text(config: TaskConfig, task_paths: TaskPaths) -> Path:

@@ -4,6 +4,7 @@ from fiction_codex.agents import AgentBackend, AgentRequest
 from fiction_codex.io.files import read_json, write_json, write_text
 from fiction_codex.models.pipeline import ChapterStatus, TaskConfig
 from fiction_codex.paths import TaskPaths
+from fiction_codex.workers.audit import append_agent_call
 
 
 def write_batch(
@@ -22,18 +23,18 @@ def write_batch(
         record["status"] = ChapterStatus.DRAFTING.value
         write_json(task_paths.completed_chapters_path, state)
 
-        result = backend.complete(
-            AgentRequest(
-                agent_name="writer",
-                task="draft_chapter",
-                chapter=chapter_number,
-                metadata={
-                    "book_title": config.book_title,
-                    "chapter_number": chapter_number,
-                    "chapter_title": record.get("title", ""),
-                },
-            )
+        request = AgentRequest(
+            agent_name="writer",
+            task="draft_chapter",
+            chapter=chapter_number,
+            metadata={
+                "book_title": config.book_title,
+                "chapter_number": chapter_number,
+                "chapter_title": record.get("title", ""),
+            },
         )
+        result = backend.complete(request)
+        append_agent_call(task_paths=task_paths, request=request, result=result)
         chapter_path = task_paths.chapter_path(chapter_number)
         write_text(chapter_path, result.text)
 

@@ -1,4 +1,3 @@
-import json
 import re
 
 from fiction_codex.models.reviews import ReviewIssue, ReviewReport, ReviewStatus

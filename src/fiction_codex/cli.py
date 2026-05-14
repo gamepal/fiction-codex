@@ -2,6 +2,7 @@ from pathlib import Path
 
 import typer
 
+from fiction_codex.io.files import read_json
 from fiction_codex.models.pipeline import TaskConfig
 from fiction_codex.orchestrator import run_pipeline
 from fiction_codex.paths import TaskPaths
@@ -33,15 +34,9 @@ def validate(
 @app.command()
 def assemble(
     task_dir: Path = typer.Option(..., "--task-dir"),
-    source: Path = typer.Option(..., "--source"),
-    book_title: str = typer.Option(..., "--book-title"),
 ) -> None:
-    config = TaskConfig(
-        task_dir=str(task_dir),
-        source_txt=str(source),
-        book_title=book_title,
-    )
     task_paths = TaskPaths.from_root(task_dir)
+    config = TaskConfig.model_validate(read_json(task_paths.config_path))
     assemble_final_text(config=config, task_paths=task_paths)
     typer.echo("assembly complete")
 

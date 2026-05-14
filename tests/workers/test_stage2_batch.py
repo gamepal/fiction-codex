@@ -49,7 +49,7 @@ def test_stage2_batch_archives_clean_batch(tmp_path: Path) -> None:
     assert (paths.quality_dir / "satellite_review_batch_001.json").exists()
 
 
-def test_stage2_batch_archives_warn_batch(tmp_path: Path) -> None:
+def test_stage2_batch_revises_warn_batch_before_archive(tmp_path: Path) -> None:
     config, paths = _stage1(tmp_path)
 
     run_stage2_batch(
@@ -63,7 +63,8 @@ def test_stage2_batch_archives_warn_batch(tmp_path: Path) -> None:
     state = read_json(paths.completed_chapters_path)
     quality = read_json(paths.quality_dir / "quality_report_batch_001.json")
     batch_state = read_json(paths.batch_state_path)
-    assert quality["status"] == ReviewStatus.WARN.value
+    assert quality["status"] == ReviewStatus.PASS.value
+    assert (paths.quality_dir / "revision_report_batch_001_attempt_001.json").exists()
     assert state["chapters"][0]["status"] == ChapterStatus.ARCHIVED.value
     assert state["chapters"][1]["status"] == ChapterStatus.ARCHIVED.value
     assert batch_state["batches"][0]["status"] == "ARCHIVED"

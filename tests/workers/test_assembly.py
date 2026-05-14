@@ -67,6 +67,19 @@ def test_validate_final_state_rejects_dangling_foreshadowing(tmp_path: Path) -> 
         validate_final_state(task_paths=paths, chapter_target=60)
 
 
+def test_validate_final_state_rejects_open_foreshadowing(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    _complete_project(paths)
+    write_json(
+        paths.documents_dir / "foreshadowing_registry.json",
+        {"items": [{"id": "seed-1", "status": "OPEN"}]},
+    )
+
+    with pytest.raises(RuntimeError, match="Unclosed foreshadowing"):
+        validate_final_state(task_paths=paths, chapter_target=60)
+
+
 def test_validate_final_state_accepts_human_review_chapters(tmp_path: Path) -> None:
     paths = TaskPaths.from_root(tmp_path / "task")
     paths.ensure_dirs()

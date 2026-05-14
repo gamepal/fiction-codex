@@ -3,6 +3,9 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from fiction_codex.cli import app
+from fiction_codex.io.files import write_json
+from fiction_codex.models.pipeline import ChapterStatus, TaskConfig
+from fiction_codex.paths import TaskPaths
 
 
 def test_cli_has_run_validate_and_assemble_commands() -> None:
@@ -39,16 +42,52 @@ def test_cli_run_creates_final_text(tmp_path: Path) -> None:
     assert (task_dir / "novel_final.txt").exists()
 
 
-def test_cli_assemble_requires_source_and_book_title(tmp_path: Path) -> None:
+def test_cli_assemble_uses_existing_task_config(tmp_path: Path) -> None:
     runner = CliRunner()
-    task_dir = tmp_path / "task"
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    config = TaskConfig(
+        task_dir=str(paths.root),
+        source_txt=str(tmp_path / "source.txt"),
+        book_title="演示小说",
+        chapter_target=1,
+        target_min_chars=1,
+        target_max_chars=10_000,
+    )
+    write_json(paths.config_path, config.model_dump(mode="json"))
+    write_json(
+        paths.completed_chapters_path,
+        {
+            "chapters": [
+                {
+                    "chapter_number": 1,
+                    "status": ChapterStatus.ARCHIVED.value,
+                    "actual_chars": 4,
+                    "deps": [],
+                }
+            ]
+        },
+    )
+    write_json(
+        paths.rhythm_log_path,
+        {
+            "chapters": [
+                {
+                    "chapter_number": 1,
+                    "batch": 1,
+                    "status": ChapterStatus.ARCHIVED.value,
+                    "actual_chars": 4,
+                }
+            ]
+        },
+    )
+    paths.chapter_path(1).write_text("正文\n", encoding="utf-8")
 
-    missing_option_result = runner.invoke(app, ["assemble", "--task-dir", str(task_dir)])
+    result = runner.invoke(app, ["assemble", "--task-dir", str(paths.root)])
     help_result = runner.invoke(app, ["assemble", "--help"])
 
-    assert missing_option_result.exit_code != 0
-    assert "--source" in missing_option_result.output
+    assert result.exit_code == 0, result.output
+    assert (paths.root / "novel_final.txt").exists()
     assert help_result.exit_code == 0
-    assert "--source" in help_result.output
-    assert "--book-title" in help_result.output
-    assert help_result.output.count("[required]") >= 3
+    assert "--source" not in help_result.output
+    assert "--book-title" not in help_result.output
