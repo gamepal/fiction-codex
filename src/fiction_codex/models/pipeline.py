@@ -64,6 +64,7 @@ class ChapterRecord(BaseModel):
     target_chars: int | None = Field(default=None, ge=1)
     actual_chars: int | None = Field(default=None, ge=0)
     quality_score: int | None = Field(default=None, ge=0, le=100)
+    needs_human_review: bool = False
     draft_path: str | None = None
     deps: list[int] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)

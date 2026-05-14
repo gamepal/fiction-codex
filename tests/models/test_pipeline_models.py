@@ -157,6 +157,9 @@ def test_regression_report_json_dump_preserves_fail_statuses() -> None:
     assert report.model_dump(mode="json") == {
         "batch_label": "ch03-04",
         "status": "FAIL",
+        "l1_passed": False,
+        "l2_passed": False,
+        "l3_passed": False,
         "passed_checks": ["chapter-count"],
         "failed_checks": [
             {

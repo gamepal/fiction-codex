@@ -1,8 +1,8 @@
 from pathlib import Path
 
 from fiction_codex.io.files import read_json, write_json
-from fiction_codex.models.pipeline import ChapterStatus
-from fiction_codex.models.reviews import ReviewStatus
+from fiction_codex.models.pipeline import ChapterRecord, ChapterStatus
+from fiction_codex.models.reviews import RegressionReport, ReviewStatus
 from fiction_codex.paths import TaskPaths
 from fiction_codex.workers.handoff import write_handoff
 from fiction_codex.workers.regression import run_regression
@@ -43,6 +43,8 @@ def test_regression_passes_when_chapters_and_deps_exist(tmp_path: Path) -> None:
     assert report.l2_passed is True
     assert report.l3_passed is True
     assert (paths.quality_dir / "regression_batch_001.json").exists()
+    persisted = read_json(paths.quality_dir / "regression_batch_001.json")
+    RegressionReport.model_validate(persisted)
 
 
 def test_regression_fails_when_dependency_points_forward(tmp_path: Path) -> None:
@@ -113,6 +115,7 @@ def test_regression_fails_when_current_chapter_missing_from_state(tmp_path: Path
     report = run_regression(task_paths=paths, batch_id=1, chapter_numbers=[2])
 
     assert report.status == ReviewStatus.FAIL
+    assert report.l2_passed is False
     assert report.l3_passed is False
     assert "l3-missing-state" in [issue.code for issue in report.failed_checks]
     assert (paths.quality_dir / "regression_batch_001.json").exists()
@@ -136,6 +139,7 @@ def test_satellite_update_archives_chapters_and_appends_rhythm(tmp_path: Path) -
     assert report.status == ReviewStatus.PASS
     assert state["chapters"][0]["status"] == ChapterStatus.ARCHIVED.value
     assert state["chapters"][0]["actual_chars"] == len("第一章\n正文")
+    ChapterRecord.model_validate(state["chapters"][0])
     assert rhythm["chapters"][0]["chapter_number"] == 1
     assert (paths.quality_dir / "satellite_review_batch_001.json").exists()
 

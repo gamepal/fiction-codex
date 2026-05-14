@@ -3,12 +3,6 @@ from fiction_codex.models.reviews import RegressionReport, ReviewIssue, ReviewSt
 from fiction_codex.paths import TaskPaths
 
 
-class RegressionCheckReport(RegressionReport):
-    l1_passed: bool = False
-    l2_passed: bool = False
-    l3_passed: bool = False
-
-
 def run_regression(
     task_paths: TaskPaths,
     batch_id: int,
@@ -27,7 +21,7 @@ def run_regression(
     l3_passed = _check_state_records(chapter_numbers, records, issues)
     status = ReviewStatus.PASS if not issues else ReviewStatus.FAIL
 
-    report = RegressionCheckReport(
+    report = RegressionReport(
         batch_label=f"batch_{batch_id:03d}",
         status=status,
         passed_checks=_passed_checks(l1_passed, l2_passed, l3_passed),
@@ -77,6 +71,16 @@ def _check_backward_dependencies(
     for chapter_number in chapter_numbers:
         record = records.get(chapter_number)
         if record is None:
+            passed = False
+            issues.append(
+                ReviewIssue(
+                    code="l2-missing-state",
+                    message=f"Chapter {chapter_number} dependencies could not be checked because state is missing.",
+                    severity=ReviewStatus.FAIL,
+                    chapter_number=chapter_number,
+                    chapter=f"chapter_{chapter_number:03d}",
+                )
+            )
             continue
         for dep in record.get("deps", []):
             if isinstance(dep, int) and dep >= chapter_number:

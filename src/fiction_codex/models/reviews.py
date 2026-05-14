@@ -35,6 +35,9 @@ class RegressionReport(BaseModel):
 
     batch_label: str
     status: ReviewStatus = ReviewStatus.FAIL
+    l1_passed: bool = False
+    l2_passed: bool = False
+    l3_passed: bool = False
     passed_checks: list[str] = Field(default_factory=list)
     failed_checks: list[ReviewIssue] = Field(default_factory=list)
     summary: str = ""
