@@ -1,0 +1,113 @@
+from pathlib import Path
+
+from fiction_codex.io.files import read_json, write_json
+from fiction_codex.models.pipeline import ChapterStatus
+from fiction_codex.models.reviews import ReviewStatus
+from fiction_codex.paths import TaskPaths
+from fiction_codex.workers.handoff import write_handoff
+from fiction_codex.workers.regression import run_regression
+from fiction_codex.workers.satellite import update_satellites
+
+
+def _seed_state(paths: TaskPaths) -> None:
+    write_json(
+        paths.completed_chapters_path,
+        {
+            "chapters": [
+                {
+                    "chapter_number": chapter,
+                    "title": f"第{chapter:03d}章",
+                    "status": ChapterStatus.REVIEWING.value,
+                    "deps": [] if chapter == 1 else [chapter - 1],
+                    "actual_chars": 20,
+                    "needs_human_review": False,
+                }
+                for chapter in range(1, 61)
+            ]
+        },
+    )
+    write_json(paths.rhythm_log_path, {"chapters": []})
+
+
+def test_regression_passes_when_chapters_and_deps_exist(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    _seed_state(paths)
+    paths.chapter_path(1).write_text("第一章\n正文", encoding="utf-8")
+    paths.chapter_path(2).write_text("第二章\n正文", encoding="utf-8")
+
+    report = run_regression(task_paths=paths, batch_id=1, chapter_numbers=[1, 2])
+
+    assert report.status == ReviewStatus.PASS
+    assert report.l1_passed is True
+    assert report.l2_passed is True
+    assert report.l3_passed is True
+    assert (paths.quality_dir / "regression_batch_001.json").exists()
+
+
+def test_regression_fails_when_dependency_points_forward(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    _seed_state(paths)
+    paths.chapter_path(2).write_text("第二章\n正文", encoding="utf-8")
+    state = read_json(paths.completed_chapters_path)
+    state["chapters"][1]["deps"] = [3]
+    write_json(paths.completed_chapters_path, state)
+
+    report = run_regression(task_paths=paths, batch_id=1, chapter_numbers=[2])
+
+    assert report.status == ReviewStatus.FAIL
+    assert report.l2_passed is False
+    assert report.failed_checks[0].code == "forward-dependency"
+
+
+def test_satellite_update_archives_chapters_and_appends_rhythm(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    _seed_state(paths)
+    paths.chapter_path(1).write_text("第一章\n正文", encoding="utf-8")
+
+    report = update_satellites(
+        task_paths=paths,
+        batch_id=1,
+        chapter_numbers=[1],
+        needs_human_review=False,
+    )
+
+    state = read_json(paths.completed_chapters_path)
+    rhythm = read_json(paths.rhythm_log_path)
+    assert report.status == ReviewStatus.PASS
+    assert state["chapters"][0]["status"] == ChapterStatus.ARCHIVED.value
+    assert state["chapters"][0]["actual_chars"] == len("第一章\n正文")
+    assert rhythm["chapters"][0]["chapter"] == 1
+    assert (paths.quality_dir / "satellite_review_batch_001.json").exists()
+
+
+def test_satellite_update_marks_human_review(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    _seed_state(paths)
+    paths.chapter_path(1).write_text("第一章\n正文", encoding="utf-8")
+
+    update_satellites(
+        task_paths=paths,
+        batch_id=1,
+        chapter_numbers=[1],
+        needs_human_review=True,
+    )
+
+    state = read_json(paths.completed_chapters_path)
+    assert state["chapters"][0]["status"] == ChapterStatus.NEEDS_HUMAN_REVIEW.value
+    assert state["chapters"][0]["needs_human_review"] is True
+
+
+def test_write_handoff_creates_bounded_summary(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+
+    path = write_handoff(task_paths=paths, batch_id=1, chapter_numbers=[1, 2], token_limit=800)
+
+    text = path.read_text(encoding="utf-8")
+    assert "角色弧 delta" in text
+    assert "Chapters: 1, 2" in text
+    assert len(text.split()) < 800

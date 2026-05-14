@@ -1,0 +1,63 @@
+from fiction_codex.io.files import read_json, write_json
+from fiction_codex.models.pipeline import ChapterStatus
+from fiction_codex.models.reviews import ReviewReport, ReviewStatus
+from fiction_codex.paths import TaskPaths
+
+
+def update_satellites(
+    task_paths: TaskPaths,
+    batch_id: int,
+    chapter_numbers: list[int],
+    needs_human_review: bool,
+) -> ReviewReport:
+    completed = _read_json_or_default(task_paths.completed_chapters_path, {"chapters": []})
+    rhythm = _read_json_or_default(task_paths.rhythm_log_path, {"chapters": []})
+    target_status = (
+        ChapterStatus.NEEDS_HUMAN_REVIEW.value
+        if needs_human_review
+        else ChapterStatus.ARCHIVED.value
+    )
+
+    records_by_number = {
+        record.get("chapter_number"): record
+        for record in completed.get("chapters", [])
+        if isinstance(record.get("chapter_number"), int)
+    }
+
+    for chapter_number in chapter_numbers:
+        record = records_by_number.get(chapter_number)
+        if record is None:
+            continue
+
+        chapter_path = task_paths.chapter_path(chapter_number)
+        actual_chars = len(chapter_path.read_text(encoding="utf-8")) if chapter_path.exists() else 0
+        record["status"] = target_status
+        record["actual_chars"] = actual_chars
+        record["needs_human_review"] = needs_human_review
+        rhythm.setdefault("chapters", []).append(
+            {
+                "chapter": chapter_number,
+                "batch": batch_id,
+                "status": target_status,
+                "actual_chars": actual_chars,
+            }
+        )
+
+    write_json(task_paths.completed_chapters_path, completed)
+    write_json(task_paths.rhythm_log_path, rhythm)
+
+    report = ReviewReport(
+        kind="satellite",
+        batch_label=f"batch_{batch_id:03d}",
+        status=ReviewStatus.PASS,
+        score=100,
+        summary="Satellite state updated.",
+    )
+    write_json(task_paths.quality_dir / f"satellite_review_batch_{batch_id:03d}.json", report.model_dump(mode="json"))
+    return report
+
+
+def _read_json_or_default(path, default: dict) -> dict:
+    if not path.exists():
+        return default
+    return read_json(path)
