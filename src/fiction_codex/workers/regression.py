@@ -58,7 +58,7 @@ def _check_chapter_files(
             passed = False
             issues.append(
                 ReviewIssue(
-                    code="missing-chapter",
+                    code="l1-missing-file",
                     message=f"Missing canonical chapter file: chapter_{chapter_number:03d}.txt",
                     severity=ReviewStatus.FAIL,
                     chapter_number=chapter_number,
@@ -115,7 +115,7 @@ def _check_state_records(
             passed = False
             issues.append(
                 ReviewIssue(
-                    code="missing-state-record",
+                    code="l3-missing-state",
                     message=f"Chapter {chapter_number} is missing from completed chapter state.",
                     severity=ReviewStatus.FAIL,
                     chapter_number=chapter_number,

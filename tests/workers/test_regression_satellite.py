@@ -61,6 +61,63 @@ def test_regression_fails_when_dependency_points_forward(tmp_path: Path) -> None
     assert report.failed_checks[0].code == "forward-dependency"
 
 
+def test_regression_fails_when_canonical_chapter_file_missing(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    write_json(
+        paths.completed_chapters_path,
+        {
+            "chapters": [
+                {
+                    "chapter_number": 1,
+                    "title": "chapter 1",
+                    "status": ChapterStatus.REVIEWING.value,
+                    "deps": [],
+                    "actual_chars": 20,
+                    "needs_human_review": False,
+                }
+            ]
+        },
+    )
+    write_json(paths.rhythm_log_path, {"chapters": []})
+
+    report = run_regression(task_paths=paths, batch_id=1, chapter_numbers=[1])
+
+    assert report.status == ReviewStatus.FAIL
+    assert report.l1_passed is False
+    assert "l1-missing-file" in [issue.code for issue in report.failed_checks]
+    assert (paths.quality_dir / "regression_batch_001.json").exists()
+
+
+def test_regression_fails_when_current_chapter_missing_from_state(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    write_json(
+        paths.completed_chapters_path,
+        {
+            "chapters": [
+                {
+                    "chapter_number": 1,
+                    "title": "chapter 1",
+                    "status": ChapterStatus.REVIEWING.value,
+                    "deps": [],
+                    "actual_chars": 20,
+                    "needs_human_review": False,
+                }
+            ]
+        },
+    )
+    write_json(paths.rhythm_log_path, {"chapters": []})
+    paths.chapter_path(2).write_text("chapter 2\nbody", encoding="utf-8")
+
+    report = run_regression(task_paths=paths, batch_id=1, chapter_numbers=[2])
+
+    assert report.status == ReviewStatus.FAIL
+    assert report.l3_passed is False
+    assert "l3-missing-state" in [issue.code for issue in report.failed_checks]
+    assert (paths.quality_dir / "regression_batch_001.json").exists()
+
+
 def test_satellite_update_archives_chapters_and_appends_rhythm(tmp_path: Path) -> None:
     paths = TaskPaths.from_root(tmp_path / "task")
     paths.ensure_dirs()
@@ -79,7 +136,7 @@ def test_satellite_update_archives_chapters_and_appends_rhythm(tmp_path: Path) -
     assert report.status == ReviewStatus.PASS
     assert state["chapters"][0]["status"] == ChapterStatus.ARCHIVED.value
     assert state["chapters"][0]["actual_chars"] == len("第一章\n正文")
-    assert rhythm["chapters"][0]["chapter"] == 1
+    assert rhythm["chapters"][0]["chapter_number"] == 1
     assert (paths.quality_dir / "satellite_review_batch_001.json").exists()
 
 

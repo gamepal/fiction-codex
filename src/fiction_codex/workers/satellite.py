@@ -36,7 +36,7 @@ def update_satellites(
         record["needs_human_review"] = needs_human_review
         rhythm.setdefault("chapters", []).append(
             {
-                "chapter": chapter_number,
+                "chapter_number": chapter_number,
                 "batch": batch_id,
                 "status": target_status,
                 "actual_chars": actual_chars,
