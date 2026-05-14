@@ -39,5 +39,6 @@ def test_stage1_creates_canonical_documents_and_60_planned_chapters(tmp_path: Pa
     assert completed["chapters"][0]["deps"] == []
     assert completed["chapters"][1]["deps"] == [1]
 
+    assert read_json(paths.batch_state_path) == {"batches": []}
     assert read_json(paths.foreshadowing_deps_path)["foreshadowing"] == []
     assert read_json(paths.rhythm_log_path)["chapters"] == []

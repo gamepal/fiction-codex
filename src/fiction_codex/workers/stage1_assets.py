@@ -52,7 +52,6 @@ def build_stage1_assets(config: TaskConfig, task_paths: TaskPaths) -> None:
     write_json(
         task_paths.batch_state_path,
         {
-            "current_batch": None,
             "batches": [],
         },
     )
