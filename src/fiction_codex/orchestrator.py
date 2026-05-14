@@ -5,6 +5,7 @@ from fiction_codex.io.files import read_json, write_json
 from fiction_codex.models.pipeline import BatchStatus, TaskConfig
 from fiction_codex.models.reviews import ReviewStatus
 from fiction_codex.paths import TaskPaths
+from fiction_codex.workers.assembly import assemble_final_text
 from fiction_codex.workers.handoff import write_handoff
 from fiction_codex.workers.ingestor import ingest_txt
 from fiction_codex.workers.quality_gate import run_quality_gate
@@ -143,3 +144,4 @@ def run_pipeline(task_root: Path, source_txt: Path, book_title: str) -> None:
             backend=backend,
         )
         batch_id += 1
+    assemble_final_text(config=config, task_paths=task_paths)
