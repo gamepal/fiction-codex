@@ -50,11 +50,13 @@ def _split_chapters(cleaned: str) -> list[dict[str, object]]:
 
 
 def ingest_txt(source_txt: Path, task_paths: TaskPaths) -> IngestResult:
-    raw = source_txt.read_text(encoding="utf-8")
+    raw_bytes = source_txt.read_bytes()
+    raw = raw_bytes.decode("utf-8")
     cleaned = _normalize_source(raw)
     chapters = _split_chapters(cleaned)
 
-    write_text(task_paths.original_source_path, raw)
+    task_paths.original_source_path.parent.mkdir(parents=True, exist_ok=True)
+    task_paths.original_source_path.write_bytes(raw_bytes)
     write_text(task_paths.cleaned_source_path, cleaned)
     write_json(
         task_paths.source_index_path,
