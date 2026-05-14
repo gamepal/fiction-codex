@@ -44,3 +44,21 @@ def test_utf8_file_helpers_round_trip_chinese_content(tmp_path: Path) -> None:
 
     assert read_text(text_path) == "第一章 起风了"
     assert read_json(json_path) == {"title": "演示小说", "tags": ["修真", "复写"]}
+
+
+def test_write_text_uses_lf_newlines(tmp_path: Path) -> None:
+    path = tmp_path / "chapter.txt"
+
+    write_text(path, "第一行\n第二行")
+
+    content = path.read_bytes()
+    assert b"\r\n" not in content
+    assert b"\n" in content
+
+
+def test_write_json_uses_lf_newlines(tmp_path: Path) -> None:
+    path = tmp_path / "metadata.json"
+
+    write_json(path, {"文本": "第一行\n第二行"})
+
+    assert b"\r\n" not in path.read_bytes()
