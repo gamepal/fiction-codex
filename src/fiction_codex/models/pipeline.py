@@ -1,6 +1,7 @@
 from enum import Enum
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class PipelineStage(str, Enum):
@@ -50,6 +51,50 @@ class TaskConfig(BaseModel):
     stage2_max_rewrites: int = Field(default=3, ge=0)
     quality_target: int = Field(default=90, ge=0, le=100)
     manual_review_frequency: int = Field(default=10, ge=1)
+    backend: Literal["deterministic", "kimi", "openai-compatible"] = "deterministic"
+    llm_model: str | None = None
+    llm_base_url: str | None = None
+    llm_api_key_env: str | None = None
+    llm_temperature: float | None = Field(default=None, ge=0, le=2)
+    max_completion_tokens: int | None = Field(default=None, ge=1)
+    llm_timeout_seconds: float = Field(default=60.0, gt=0)
+    llm_max_retries: int = Field(default=2, ge=0)
+    llm_thinking: Literal["enabled", "disabled"] | None = None
+    chapter_min_chars: int = Field(default=1100, ge=1)
+    chapter_max_chars: int = Field(default=2500, ge=1)
+    target_total_chars: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def validate_provider_and_word_budget(self) -> "TaskConfig":
+        if self.target_min_chars > self.target_max_chars:
+            raise ValueError("target_min_chars must be <= target_max_chars")
+        if self.chapter_min_chars > self.chapter_max_chars:
+            raise ValueError("chapter_min_chars must be <= chapter_max_chars")
+        if self.chapter_max_chars * self.chapter_target < self.target_min_chars:
+            raise ValueError("chapter_max_chars cannot reach target_min_chars")
+        if self.chapter_min_chars * self.chapter_target > self.target_max_chars:
+            raise ValueError("chapter_min_chars exceeds target_max_chars")
+        if self.target_total_chars is not None and not (
+            self.target_min_chars <= self.target_total_chars <= self.target_max_chars
+        ):
+            raise ValueError("target_total_chars must be inside target range")
+        if self.backend == "openai-compatible":
+            missing = [
+                name
+                for name, value in (
+                    ("llm_model", self.llm_model),
+                    ("llm_base_url", self.llm_base_url),
+                    ("llm_api_key_env", self.llm_api_key_env),
+                )
+                if not value
+            ]
+            if missing:
+                raise ValueError(
+                    "openai-compatible backend requires " + ", ".join(missing)
+                )
+        if self.llm_thinking is not None and self.backend != "kimi":
+            raise ValueError("llm_thinking is only supported for kimi backend")
+        return self
 
 
 class ChapterRecord(BaseModel):

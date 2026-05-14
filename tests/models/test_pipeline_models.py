@@ -30,6 +30,75 @@ def test_task_config_defaults_match_prd() -> None:
     assert config.manual_review_frequency == 10
 
 
+def test_task_config_defaults_include_kimi_ready_size_limits() -> None:
+    config = TaskConfig(
+        task_dir="out/demo",
+        source_txt="source.txt",
+        book_title="演示小说",
+    )
+
+    assert config.backend == "deterministic"
+    assert config.llm_model is None
+    assert config.llm_base_url is None
+    assert config.llm_api_key_env is None
+    assert config.llm_temperature is None
+    assert config.max_completion_tokens is None
+    assert config.llm_timeout_seconds == 60.0
+    assert config.llm_max_retries == 2
+    assert config.llm_thinking is None
+    assert config.chapter_min_chars == 1100
+    assert config.chapter_max_chars == 2500
+    assert config.target_total_chars is None
+
+
+def test_openai_compatible_requires_provider_fields() -> None:
+    with pytest.raises(ValidationError):
+        TaskConfig(
+            task_dir="out/demo",
+            source_txt="source.txt",
+            book_title="演示小说",
+            backend="openai-compatible",
+            llm_model="provider-model",
+        )
+
+
+def test_kimi_accepts_thinking_and_generic_backend_rejects_it() -> None:
+    kimi = TaskConfig(
+        task_dir="out/demo",
+        source_txt="source.txt",
+        book_title="演示小说",
+        backend="kimi",
+        llm_thinking="disabled",
+    )
+    assert kimi.llm_thinking == "disabled"
+
+    with pytest.raises(ValidationError):
+        TaskConfig(
+            task_dir="out/demo",
+            source_txt="source.txt",
+            book_title="演示小说",
+            backend="openai-compatible",
+            llm_base_url="https://api.example.com/v1",
+            llm_api_key_env="PROVIDER_API_KEY",
+            llm_model="provider-model",
+            llm_thinking="disabled",
+        )
+
+
+def test_task_config_rejects_impossible_word_budget() -> None:
+    with pytest.raises(ValidationError):
+        TaskConfig(
+            task_dir="out/demo",
+            source_txt="source.txt",
+            book_title="演示小说",
+            chapter_target=60,
+            target_min_chars=70_000,
+            target_max_chars=150_000,
+            chapter_min_chars=100,
+            chapter_max_chars=1000,
+        )
+
+
 def test_task_config_rejects_invalid_batch_size() -> None:
     with pytest.raises(ValidationError):
         TaskConfig(
