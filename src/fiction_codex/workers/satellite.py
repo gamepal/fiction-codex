@@ -11,7 +11,6 @@ def update_satellites(
     needs_human_review: bool,
 ) -> ReviewReport:
     completed = _read_json_or_default(task_paths.completed_chapters_path, {"chapters": []})
-    rhythm = _read_json_or_default(task_paths.rhythm_log_path, {"chapters": []})
     target_status = (
         ChapterStatus.NEEDS_HUMAN_REVIEW.value
         if needs_human_review
@@ -25,12 +24,16 @@ def update_satellites(
     }
 
     for chapter_number in chapter_numbers:
-        record = records_by_number.get(chapter_number)
-        if record is None:
-            continue
+        if chapter_number not in records_by_number:
+            raise RuntimeError(f"Missing chapter state: {chapter_number:03d}")
+        if not task_paths.chapter_path(chapter_number).exists():
+            raise RuntimeError(f"Missing chapter file: {chapter_number:03d}")
 
+    rhythm = _read_json_or_default(task_paths.rhythm_log_path, {"chapters": []})
+    for chapter_number in chapter_numbers:
+        record = records_by_number[chapter_number]
         chapter_path = task_paths.chapter_path(chapter_number)
-        actual_chars = len(chapter_path.read_text(encoding="utf-8")) if chapter_path.exists() else 0
+        actual_chars = len(chapter_path.read_text(encoding="utf-8"))
         record["status"] = target_status
         record["actual_chars"] = actual_chars
         record["needs_human_review"] = needs_human_review
