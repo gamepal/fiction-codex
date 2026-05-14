@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from fiction_codex.agents import AgentBackend, DeterministicAgentBackend
+from fiction_codex.agents import AgentBackend
+from fiction_codex.backends import create_agent_backend
 from fiction_codex.io.files import read_json, write_json
 from fiction_codex.models.pipeline import BatchStatus, PipelineStage, TaskConfig
 from fiction_codex.models.reviews import RegressionReport, ReviewReport, ReviewStatus
@@ -417,7 +418,7 @@ def run_configured_pipeline(
     backend: AgentBackend | None = None,
 ) -> None:
     task_paths = TaskPaths.from_root(Path(config.task_dir))
-    active_backend = backend or DeterministicAgentBackend()
+    active_backend = backend or create_agent_backend(config)
 
     try:
         run_stage1(config=config, task_paths=task_paths)

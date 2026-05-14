@@ -42,6 +42,48 @@ def test_cli_run_creates_final_text(tmp_path: Path) -> None:
     assert (task_dir / "novel_final.txt").exists()
 
 
+def test_cli_run_with_kimi_missing_key_fails_before_output(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.delenv("MOONSHOT_API_KEY", raising=False)
+    runner = CliRunner()
+    source = tmp_path / "source.txt"
+    task_dir = tmp_path / "task"
+    source.write_text("第一章 起风了\n正文", encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        [
+            "run",
+            "--task-dir",
+            str(task_dir),
+            "--source",
+            str(source),
+            "--book-title",
+            "演示小说",
+            "--backend",
+            "kimi",
+            "--llm-thinking",
+            "disabled",
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "MOONSHOT_API_KEY" in result.output
+
+
+def test_cli_run_help_lists_llm_and_size_flags() -> None:
+    runner = CliRunner()
+    result = runner.invoke(app, ["run", "--help"])
+
+    assert result.exit_code == 0
+    assert "--backend" in result.output
+    assert "--llm-model" in result.output
+    assert "--chapter-min-chars" in result.output
+    assert "--chapter-max-chars" in result.output
+
+
 def test_cli_assemble_uses_existing_task_config(tmp_path: Path) -> None:
     runner = CliRunner()
     paths = TaskPaths.from_root(tmp_path / "task")

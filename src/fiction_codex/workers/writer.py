@@ -4,7 +4,7 @@ from fiction_codex.agents import AgentBackend, AgentRequest
 from fiction_codex.io.files import read_json, write_json, write_text
 from fiction_codex.models.pipeline import ChapterStatus, TaskConfig
 from fiction_codex.paths import TaskPaths
-from fiction_codex.workers.audit import append_agent_call
+from fiction_codex.workers.audit import append_agent_call, append_agent_failure
 
 
 def write_batch(
@@ -31,9 +31,16 @@ def write_batch(
                 "book_title": config.book_title,
                 "chapter_number": chapter_number,
                 "chapter_title": record.get("title", ""),
+                "target_chars": record.get("target_chars"),
+                "chapter_min_chars": config.chapter_min_chars,
+                "chapter_max_chars": config.chapter_max_chars,
             },
         )
-        result = backend.complete(request)
+        try:
+            result = backend.complete(request)
+        except Exception as exc:
+            append_agent_failure(task_paths=task_paths, request=request, error=exc)
+            raise
         append_agent_call(task_paths=task_paths, request=request, result=result)
         chapter_path = task_paths.chapter_path(chapter_number)
         write_text(chapter_path, result.text)
