@@ -27,7 +27,17 @@ def _complete_project(paths: TaskPaths, *, status: ChapterStatus = ChapterStatus
     )
     write_json(
         paths.rhythm_log_path,
-        {"chapters": [{"chapter_number": chapter} for chapter in range(1, 61)]},
+        {
+            "chapters": [
+                {
+                    "chapter_number": chapter,
+                    "batch": ((chapter - 1) // 2) + 1,
+                    "status": status.value,
+                    "actual_chars": 20,
+                }
+                for chapter in range(1, 61)
+            ]
+        },
     )
     write_json(paths.documents_dir / "foreshadowing_registry.json", {"items": []})
     for chapter in range(1, 61):
@@ -63,6 +73,19 @@ def test_validate_final_state_accepts_human_review_chapters(tmp_path: Path) -> N
     _complete_project(paths, status=ChapterStatus.NEEDS_HUMAN_REVIEW)
 
     validate_final_state(task_paths=paths, chapter_target=60)
+
+
+def test_validate_final_state_rejects_incomplete_rhythm_entries(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    _complete_project(paths)
+    write_json(
+        paths.rhythm_log_path,
+        {"chapters": [{"chapter_number": chapter} for chapter in range(1, 61)]},
+    )
+
+    with pytest.raises(RuntimeError, match="Rhythm entry missing required fields"):
+        validate_final_state(task_paths=paths, chapter_target=60)
 
 
 def test_assembly_writes_novel_final_with_60_separators(tmp_path: Path) -> None:

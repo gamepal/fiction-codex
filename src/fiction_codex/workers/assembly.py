@@ -9,6 +9,7 @@ _FINAL_STATUSES = {
     ChapterStatus.ARCHIVED.value,
     ChapterStatus.NEEDS_HUMAN_REVIEW.value,
 }
+_REQUIRED_RHYTHM_FIELDS = {"chapter_number", "batch", "status", "actual_chars"}
 
 
 def validate_final_state(task_paths: TaskPaths, chapter_target: int) -> None:
@@ -46,6 +47,10 @@ def validate_final_state(task_paths: TaskPaths, chapter_target: int) -> None:
         raise RuntimeError(
             f"Expected {chapter_target} rhythm entries, found {len(rhythm_entries)}"
         )
+
+    for entry in rhythm_entries:
+        if not isinstance(entry, dict) or not _REQUIRED_RHYTHM_FIELDS.issubset(entry):
+            raise RuntimeError("Rhythm entry missing required fields")
 
     rhythm_numbers = {
         entry.get("chapter_number")
