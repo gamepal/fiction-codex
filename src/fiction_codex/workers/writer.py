@@ -1,22 +1,47 @@
-from fiction_codex.io.files import write_text
-from fiction_codex.io.markdown import chapter_front_matter
+from collections.abc import Sequence
+
+from fiction_codex.agents import AgentBackend, AgentRequest
+from fiction_codex.io.files import read_json, write_json, write_text
+from fiction_codex.models.pipeline import ChapterStatus, TaskConfig
 from fiction_codex.paths import TaskPaths
+from fiction_codex.workers.audit import append_agent_call
 
 
 def write_batch(
-    book_title: str,
-    batch_start: int,
-    batch_end: int,
+    config: TaskConfig,
     task_paths: TaskPaths,
+    chapter_numbers: Sequence[int],
+    backend: AgentBackend,
 ) -> None:
-    for chapter_number in range(batch_start, batch_end + 1):
-        volume_number = ((chapter_number - 1) // 12) + 1
-        content = (
-            chapter_front_matter(chapter_number, volume_number)
-            + f"# 第{chapter_number:02d}章\n\n"
-            + "这里是自动生成章节占位正文。\n"
+    state = read_json(task_paths.completed_chapters_path)
+    records_by_chapter = {
+        record["chapter_number"]: record for record in state.get("chapters", [])
+    }
+
+    for chapter_number in chapter_numbers:
+        record = records_by_chapter[chapter_number]
+        record["status"] = ChapterStatus.DRAFTING.value
+        write_json(task_paths.completed_chapters_path, state)
+
+        request = AgentRequest(
+            agent_name="writer",
+            task="draft_chapter",
+            chapter=chapter_number,
+            metadata={
+                "book_title": config.book_title,
+                "chapter_number": chapter_number,
+                "chapter_title": record.get("title", ""),
+            },
         )
-        write_text(
-            task_paths.chapters_dir / f"{book_title}.ch{chapter_number:02d}.md",
-            content,
-        )
+        result = backend.complete(request)
+        append_agent_call(task_paths=task_paths, request=request, result=result)
+        chapter_path = task_paths.chapter_path(chapter_number)
+        write_text(chapter_path, result.text)
+
+        record["status"] = ChapterStatus.REVIEWING.value
+        record["actual_chars"] = len(result.text)
+        if "char_count" in record:
+            record["char_count"] = len(result.text)
+        if "draft_path" in record:
+            record["draft_path"] = str(chapter_path)
+        write_json(task_paths.completed_chapters_path, state)

@@ -1,10 +1,9 @@
-import json
 import re
 from pathlib import Path
 
 from pydantic import BaseModel
 
-from fiction_codex.io.files import write_text
+from fiction_codex.io.files import write_json, write_text
 from fiction_codex.paths import TaskPaths
 
 
@@ -15,41 +14,66 @@ class IngestResult(BaseModel):
     total_chars: int
 
 
-def _split_chapters(text: str) -> list[dict[str, str]]:
-    pattern = r"(第[^\n]{1,20}章[^\n]*)"
-    parts = re.split(pattern, text)
-    chapters: list[dict[str, str]] = []
-    for index in range(1, len(parts), 2):
-        title = parts[index].strip()
-        body = parts[index + 1].strip() if index + 1 < len(parts) else ""
-        chapters.append({"title": title, "body": body})
+_CHAPTER_HEADING = re.compile(
+    r"^[ \t\u3000]*第\s*([一二三四五六七八九十百千万零〇两\d]+)\s*章[^\n]*$",
+    re.MULTILINE,
+)
+
+
+def _normalize_source(text: str) -> str:
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    return "\n".join(line.rstrip() for line in normalized.split("\n") if line.strip())
+
+
+def _chapter_number(raw_number: str, fallback: int) -> int:
+    if raw_number.isdigit():
+        return int(raw_number)
+    return fallback
+
+
+def _split_chapters(cleaned: str) -> list[dict[str, object]]:
+    matches = list(_CHAPTER_HEADING.finditer(cleaned))
+    chapters: list[dict[str, object]] = []
+
+    for index, match in enumerate(matches):
+        body_start = match.end()
+        body_end = matches[index + 1].start() if index + 1 < len(matches) else len(cleaned)
+        body = cleaned[body_start:body_end].strip("\n")
+        title = match.group(0).strip()
+        chapters.append(
+            {
+                "number": _chapter_number(match.group(1), index + 1),
+                "title": title,
+                "body": body,
+                "char_count": len(body),
+            }
+        )
+
     return chapters
 
 
 def ingest_txt(source_txt: Path, task_paths: TaskPaths) -> IngestResult:
-    raw = source_txt.read_text(encoding="utf-8").replace("\r\n", "\n").strip()
-    cleaned = "\n".join(line.rstrip() for line in raw.splitlines() if line.strip())
+    raw_bytes = source_txt.read_bytes()
+    raw = raw_bytes.decode("utf-8")
+    cleaned = _normalize_source(raw)
     chapters = _split_chapters(cleaned)
 
-    cleaned_path = task_paths.research_dir / "source.cleaned.txt"
-    index_path = task_paths.research_dir / "source_index.json"
-    write_text(cleaned_path, cleaned)
-    index_path.write_text(
-        json.dumps(
-            {
-                "source_name": source_txt.name,
-                "chapter_count": len(chapters),
-                "total_chars": len(cleaned),
-                "chapters": chapters,
-            },
-            ensure_ascii=False,
-            indent=2,
-        ),
-        encoding="utf-8",
+    task_paths.original_source_path.parent.mkdir(parents=True, exist_ok=True)
+    task_paths.original_source_path.write_bytes(raw_bytes)
+    write_text(task_paths.cleaned_source_path, cleaned)
+    write_json(
+        task_paths.source_index_path,
+        {
+            "source_name": source_txt.name,
+            "chapter_count": len(chapters),
+            "total_chars": len(cleaned),
+            "chapters": chapters,
+        },
     )
+
     return IngestResult(
-        cleaned_path=str(cleaned_path),
-        index_path=str(index_path),
+        cleaned_path=str(task_paths.cleaned_source_path),
+        index_path=str(task_paths.source_index_path),
         chapter_count=len(chapters),
         total_chars=len(cleaned),
     )
