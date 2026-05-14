@@ -84,11 +84,11 @@ def assemble_final_text(config: TaskConfig, task_paths: TaskPaths) -> Path:
         for chapter_number in range(1, config.chapter_target + 1)
     ]
     final_text = "\n\n".join(chapter_texts) + "\n"
-    write_text(task_paths.final_text_path, final_text)
-
-    char_count = sum(
-        len(task_paths.chapter_path(chapter_number).read_text(encoding="utf-8"))
-        for chapter_number in range(1, config.chapter_target + 1)
+    char_count = len(final_text)
+    char_count_status = (
+        "PASS"
+        if config.target_min_chars <= char_count <= config.target_max_chars
+        else "FAIL"
     )
     write_json(
         task_paths.quality_dir / "final_validation.json",
@@ -97,13 +97,13 @@ def assemble_final_text(config: TaskConfig, task_paths: TaskPaths) -> Path:
             "char_count": char_count,
             "target_min_chars": config.target_min_chars,
             "target_max_chars": config.target_max_chars,
-            "char_count_status": (
-                "PASS"
-                if config.target_min_chars <= char_count <= config.target_max_chars
-                else "WARN"
-            ),
+            "char_count_status": char_count_status,
         },
     )
+    if char_count_status == "FAIL":
+        raise RuntimeError(f"Final char count outside target range: {char_count}")
+
+    write_text(task_paths.final_text_path, final_text)
     return task_paths.final_text_path
 
 

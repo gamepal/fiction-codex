@@ -4,12 +4,16 @@ from fiction_codex.paths import TaskPaths
 from fiction_codex.workers.quality_gate import BANNED_PHRASES
 
 
+OVERLONG_CHAPTER_LIMIT = 2500
+DASH_PATTERNS = ("——", "鈥斺€?")
+
+
 def choose_revision_mode(report: ReviewReport) -> str:
-    if report.status == "PASS":
+    if report.status == ReviewStatus.PASS:
         return "none"
-    if report.status == "WARN":
+    if report.status == ReviewStatus.WARN:
         return "revise-batch"
-    if report.status == "FAIL":
+    if report.status == ReviewStatus.FAIL:
         return "rewrite-batch"
     if report.kind == "mechanical":
         return "patch-lines"
@@ -32,9 +36,12 @@ def revise_batch(
         chapter_path = task_paths.chapter_path(chapter_number)
         if not chapter_path.exists():
             continue
+
         text = chapter_path.read_text(encoding="utf-8")
         revised = _remove_warn_patterns(text)
-        if revised == text:
+        if _has_issue(source_report, "chapter-too-long", chapter_number):
+            revised = revised[:OVERLONG_CHAPTER_LIMIT].rstrip() + "\n"
+        elif revised == text:
             revised = f"{text.rstrip()}\n\n修订：节奏、衔接与语气已收束。\n"
         write_text(chapter_path, revised)
 
@@ -75,12 +82,18 @@ def write_rewrite_report(
     return report
 
 
+def _has_issue(report: ReviewReport, code: str, chapter_number: int) -> bool:
+    return any(
+        issue.code == code and issue.chapter_number == chapter_number
+        for issue in report.issues
+    )
+
+
 def _remove_warn_patterns(text: str) -> str:
     revised = text
     for phrase in BANNED_PHRASES:
         revised = revised.replace(phrase, "")
-    while revised.count("——") > 5:
-        revised = revised.replace("——", "", 1)
-    while revised.count("鈥斺€?") > 5:
-        revised = revised.replace("鈥斺€?", "", 1)
+    for pattern in DASH_PATTERNS:
+        while revised.count(pattern) > 5:
+            revised = revised.replace(pattern, "", 1)
     return revised

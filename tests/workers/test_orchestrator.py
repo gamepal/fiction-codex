@@ -46,7 +46,7 @@ def test_run_configured_pipeline_executes_pilot_before_remaining_batches(
     tmp_path: Path,
 ) -> None:
     config = _config(tmp_path, chapter_target=5)
-    backend = SequenceBackend(["干净正文\n"] * 5)
+    backend = SequenceBackend(["干净正文" * 400] * 5)
 
     run_configured_pipeline(config=config, backend=backend)
 
@@ -61,7 +61,7 @@ def test_run_configured_pipeline_executes_pilot_before_remaining_batches(
 
 def test_pipeline_writes_state_events_and_agent_call_logs(tmp_path: Path) -> None:
     config = _config(tmp_path, chapter_target=3)
-    backend = SequenceBackend(["干净正文\n"] * 3)
+    backend = SequenceBackend(["干净正文" * 400] * 3)
 
     run_configured_pipeline(config=config, backend=backend)
 
@@ -78,7 +78,7 @@ def test_stage2_warn_route_revises_and_writes_revision_report(tmp_path: Path) ->
     config = _config(tmp_path, chapter_target=3)
     paths = TaskPaths.from_root(Path(config.task_dir))
     run_stage1(config=config, task_paths=paths)
-    backend = SequenceBackend([f"正文含有{BANNED_PHRASES[0]}需要修订\n"] * 3)
+    backend = SequenceBackend([f"正文含有{BANNED_PHRASES[0]}需要修订{'正文' * 600}\n"] * 3)
 
     result = run_stage2_batch(
         config=config,
@@ -100,7 +100,7 @@ def test_stage2_fail_route_rewrites_until_pass(tmp_path: Path) -> None:
     config = _config(tmp_path, chapter_target=3)
     paths = TaskPaths.from_root(Path(config.task_dir))
     run_stage1(config=config, task_paths=paths)
-    backend = SequenceBackend(["hello world\n", "hello world\n", "干净正文\n"])
+    backend = SequenceBackend(["hello world\n", "hello world\n", "干净正文" * 400])
 
     result = run_stage2_batch(
         config=config,

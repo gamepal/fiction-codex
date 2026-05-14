@@ -16,7 +16,14 @@ ENGLISH_LEAK_RE = re.compile(r"[A-Za-z]{2,}")
 DASH_DENSITY_THRESHOLD = 5
 
 
-def run_quality_gate(task_paths: TaskPaths, batch_id: int, chapter_numbers: list[int]) -> ReviewReport:
+def run_quality_gate(
+    task_paths: TaskPaths,
+    batch_id: int,
+    chapter_numbers: list[int],
+    *,
+    chapter_min_chars: int = 0,
+    chapter_max_chars: int | None = None,
+) -> ReviewReport:
     issues: list[ReviewIssue] = []
 
     for chapter_number in chapter_numbers:
@@ -35,6 +42,33 @@ def run_quality_gate(task_paths: TaskPaths, batch_id: int, chapter_numbers: list
             continue
 
         text = chapter_path.read_text(encoding="utf-8")
+        text_length = len(text.strip())
+        if chapter_min_chars and text_length < chapter_min_chars:
+            issues.append(
+                ReviewIssue(
+                    code="chapter-too-short",
+                    message=(
+                        f"Chapter has {text_length} chars, below minimum "
+                        f"{chapter_min_chars}"
+                    ),
+                    severity=ReviewStatus.FAIL,
+                    chapter=chapter_label,
+                    chapter_number=chapter_number,
+                )
+            )
+        if chapter_max_chars is not None and text_length > chapter_max_chars:
+            issues.append(
+                ReviewIssue(
+                    code="chapter-too-long",
+                    message=(
+                        f"Chapter has {text_length} chars, above maximum "
+                        f"{chapter_max_chars}"
+                    ),
+                    severity=ReviewStatus.WARN,
+                    chapter=chapter_label,
+                    chapter_number=chapter_number,
+                )
+            )
         if ENGLISH_LEAK_RE.search(text):
             issues.append(
                 ReviewIssue(

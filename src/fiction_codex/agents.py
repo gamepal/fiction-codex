@@ -28,12 +28,11 @@ class DeterministicAgentBackend:
         chapter_number = int(chapter_value or 0)
         chapter_label = f"第{chapter_number:03d}章"
         title = str(request.metadata.get("chapter_title", chapter_label))
-        text = "\n".join(
+        target_chars = int(request.metadata.get("target_chars") or 1500)
+        max_chars = int(request.metadata.get("chapter_max_chars") or 2500)
+        desired_chars = min(target_chars, max_chars)
+        text_seed = "\n".join(
             [
-                f"{book_title} {chapter_label}",
-                "",
-                title,
-                "",
                 "晨雾压在城墙上，铜铃在风里轻轻作响。",
                 "主角沿着青石路前行，把昨夜留下的疑问一一记在心中。",
                 "这一章里，旧线索被重新照亮，新的抉择也悄然逼近。",
@@ -41,6 +40,10 @@ class DeterministicAgentBackend:
                 "等到暮色落下，远处灯火连成一线，故事也向下一处波澜推去。",
             ]
         )
+        text = "\n".join([f"{book_title} {chapter_label}", "", title, "", text_seed])
+        while len(text) < desired_chars:
+            text = f"{text}\n{text_seed}"
+        text = text[:desired_chars].rstrip()
         return AgentResult(
             text=f"{text}\n",
             metadata={
