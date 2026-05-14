@@ -57,7 +57,7 @@ def test_stage2_batch_revises_warn_batch_before_archive(tmp_path: Path) -> None:
         task_paths=paths,
         batch_id=1,
         chapter_numbers=[1, 2],
-        backend=TextBackend("空气仿佛凝固。\n"),
+        backend=TextBackend(f"空气仿佛凝固。{'正文' * 600}\n"),
     )
 
     state = read_json(paths.completed_chapters_path)
@@ -67,6 +67,27 @@ def test_stage2_batch_revises_warn_batch_before_archive(tmp_path: Path) -> None:
     assert (paths.quality_dir / "revision_report_batch_001_attempt_001.json").exists()
     assert state["chapters"][0]["status"] == ChapterStatus.ARCHIVED.value
     assert state["chapters"][1]["status"] == ChapterStatus.ARCHIVED.value
+    assert batch_state["batches"][0]["status"] == "ARCHIVED"
+
+
+def test_stage2_batch_trims_overlong_warn_batch_before_archive(tmp_path: Path) -> None:
+    config, paths = _stage1(tmp_path)
+
+    run_stage2_batch(
+        config=config,
+        task_paths=paths,
+        batch_id=1,
+        chapter_numbers=[1],
+        backend=TextBackend(f"{'正文' * 1300}\n"),
+    )
+
+    chapter_text = paths.chapter_path(1).read_text(encoding="utf-8")
+    state = read_json(paths.completed_chapters_path)
+    quality = read_json(paths.quality_dir / "quality_report_batch_001.json")
+    batch_state = read_json(paths.batch_state_path)
+    assert 1100 <= len(chapter_text.strip()) <= 2500
+    assert quality["status"] == ReviewStatus.PASS.value
+    assert state["chapters"][0]["status"] == ChapterStatus.ARCHIVED.value
     assert batch_state["batches"][0]["status"] == "ARCHIVED"
 
 

@@ -8,17 +8,22 @@ from fiction_codex.paths import TaskPaths
 from fiction_codex.workers.assembly import assemble_final_text, validate_final_state
 
 
-def _complete_project(paths: TaskPaths, *, status: ChapterStatus = ChapterStatus.ARCHIVED) -> None:
+def _complete_project(
+    paths: TaskPaths,
+    *,
+    status: ChapterStatus = ChapterStatus.ARCHIVED,
+) -> None:
+    chapter_body = "正文" * 600
     write_json(
         paths.completed_chapters_path,
         {
             "chapters": [
                 {
                     "chapter_number": chapter,
-                    "title": f"第{chapter:03d}章",
+                    "title": f"Chapter {chapter:03d}",
                     "status": status.value,
                     "deps": [] if chapter == 1 else [chapter - 1],
-                    "actual_chars": 20,
+                    "actual_chars": len(chapter_body),
                     "needs_human_review": status == ChapterStatus.NEEDS_HUMAN_REVIEW,
                 }
                 for chapter in range(1, 61)
@@ -33,7 +38,7 @@ def _complete_project(paths: TaskPaths, *, status: ChapterStatus = ChapterStatus
                     "chapter_number": chapter,
                     "batch": ((chapter - 1) // 2) + 1,
                     "status": status.value,
-                    "actual_chars": 20,
+                    "actual_chars": len(chapter_body),
                 }
                 for chapter in range(1, 61)
             ]
@@ -41,7 +46,7 @@ def _complete_project(paths: TaskPaths, *, status: ChapterStatus = ChapterStatus
     )
     write_json(paths.documents_dir / "foreshadowing_registry.json", {"items": []})
     for chapter in range(1, 61):
-        paths.chapter_path(chapter).write_text(f"第{chapter:03d}章\n正文", encoding="utf-8")
+        paths.chapter_path(chapter).write_text(chapter_body, encoding="utf-8")
 
 
 def test_validate_final_state_rejects_incomplete_project(tmp_path: Path) -> None:
@@ -114,4 +119,17 @@ def test_assembly_writes_novel_final_with_60_separators(tmp_path: Path) -> None:
     assert text.count("===== Chapter") == 60
     validation = read_json(paths.quality_dir / "final_validation.json")
     assert validation["chapter_count"] == 60
-    assert validation["char_count_status"] == "WARN"
+    assert validation["char_count_status"] == "PASS"
+    assert validation["char_count"] == len(text)
+
+
+def test_assembly_rejects_final_text_below_target_range(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    config = TaskConfig(task_dir=str(paths.root), source_txt="source.txt", book_title="演示小说")
+    _complete_project(paths)
+    for chapter in range(1, 61):
+        paths.chapter_path(chapter).write_text("短章\n", encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="Final char count outside target range"):
+        assemble_final_text(config=config, task_paths=paths)

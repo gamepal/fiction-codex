@@ -17,7 +17,7 @@ from fiction_codex.workers.reviser import choose_revision_mode, revise_batch, wr
 from fiction_codex.workers.satellite import update_satellites
 from fiction_codex.workers.stage1_assets import build_stage1_assets
 from fiction_codex.workers.word_budget import rebalance_remaining_targets
-from fiction_codex.workers.writer import write_batch
+from fiction_codex.workers.writer import refresh_actual_chars, write_batch
 
 
 @dataclass(frozen=True)
@@ -152,6 +152,8 @@ def run_stage2_batch(
         task_paths=task_paths,
         batch_id=batch_id,
         chapter_numbers=chapter_numbers,
+        chapter_min_chars=config.chapter_min_chars,
+        chapter_max_chars=config.chapter_max_chars,
     )
     revision_mode = choose_revision_mode(quality)
     rewrite_count = 0
@@ -179,10 +181,13 @@ def run_stage2_batch(
             attempt=1,
             source_report=quality,
         )
+        refresh_actual_chars(task_paths=task_paths, chapter_numbers=chapter_numbers)
         quality = run_quality_gate(
             task_paths=task_paths,
             batch_id=batch_id,
             chapter_numbers=chapter_numbers,
+            chapter_min_chars=config.chapter_min_chars,
+            chapter_max_chars=config.chapter_max_chars,
         )
         if quality.status == ReviewStatus.FAIL:
             revision_mode = "rewrite-batch"
@@ -222,6 +227,8 @@ def run_stage2_batch(
                 task_paths=task_paths,
                 batch_id=batch_id,
                 chapter_numbers=chapter_numbers,
+                chapter_min_chars=config.chapter_min_chars,
+                chapter_max_chars=config.chapter_max_chars,
             )
             _set_batch_state(
                 task_paths=task_paths,
@@ -242,10 +249,13 @@ def run_stage2_batch(
             attempt=rewrite_count + 1,
             source_report=quality,
         )
+        refresh_actual_chars(task_paths=task_paths, chapter_numbers=chapter_numbers)
         quality = run_quality_gate(
             task_paths=task_paths,
             batch_id=batch_id,
             chapter_numbers=chapter_numbers,
+            chapter_min_chars=config.chapter_min_chars,
+            chapter_max_chars=config.chapter_max_chars,
         )
 
     needs_human_review = quality.status != ReviewStatus.PASS

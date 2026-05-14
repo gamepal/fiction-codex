@@ -58,3 +58,37 @@ def test_quality_gate_warns_on_dash_density(tmp_path: Path) -> None:
 
     assert report.status == ReviewStatus.WARN
     assert report.issues[0].code == "dash-density"
+
+
+def test_quality_gate_fails_chapter_below_min_chars(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    paths.chapter_path(1).write_text("短" * 1099, encoding="utf-8")
+
+    report = run_quality_gate(
+        task_paths=paths,
+        batch_id=1,
+        chapter_numbers=[1],
+        chapter_min_chars=1100,
+        chapter_max_chars=2500,
+    )
+
+    assert report.status == ReviewStatus.FAIL
+    assert report.issues[0].code == "chapter-too-short"
+
+
+def test_quality_gate_warns_chapter_above_max_chars(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    paths.chapter_path(1).write_text("长" * 2501, encoding="utf-8")
+
+    report = run_quality_gate(
+        task_paths=paths,
+        batch_id=1,
+        chapter_numbers=[1],
+        chapter_min_chars=1100,
+        chapter_max_chars=2500,
+    )
+
+    assert report.status == ReviewStatus.WARN
+    assert report.issues[0].code == "chapter-too-long"

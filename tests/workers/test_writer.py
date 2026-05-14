@@ -82,3 +82,32 @@ def test_write_batch_passes_target_chars_to_backend(tmp_path: Path) -> None:
     assert metadata["target_chars"] == 1500
     assert metadata["chapter_min_chars"] == 1100
     assert metadata["chapter_max_chars"] == 2500
+
+
+def test_deterministic_backend_respects_target_chars(tmp_path: Path) -> None:
+    paths = TaskPaths.from_root(tmp_path / "task")
+    paths.ensure_dirs()
+    config = TaskConfig(task_dir=str(paths.root), source_txt="source.txt", book_title="演示小说")
+    write_json(
+        paths.completed_chapters_path,
+        {
+            "chapters": [
+                {
+                    "chapter_number": 1,
+                    "title": "第一章",
+                    "status": ChapterStatus.PLANNED.value,
+                    "target_chars": 1500,
+                    "deps": [],
+                }
+            ]
+        },
+    )
+
+    write_batch(
+        config=config,
+        task_paths=paths,
+        chapter_numbers=[1],
+        backend=DeterministicAgentBackend(),
+    )
+
+    assert 1100 <= len(paths.chapter_path(1).read_text(encoding="utf-8")) <= 2500

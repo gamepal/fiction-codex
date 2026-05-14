@@ -52,3 +52,17 @@ def write_batch(
         if "draft_path" in record:
             record["draft_path"] = str(chapter_path)
         write_json(task_paths.completed_chapters_path, state)
+
+
+def refresh_actual_chars(task_paths: TaskPaths, chapter_numbers: Sequence[int]) -> None:
+    state = read_json(task_paths.completed_chapters_path)
+    records_by_chapter = {
+        record["chapter_number"]: record for record in state.get("chapters", [])
+    }
+    for chapter_number in chapter_numbers:
+        chapter_path = task_paths.chapter_path(chapter_number)
+        if chapter_path.exists() and chapter_number in records_by_chapter:
+            records_by_chapter[chapter_number]["actual_chars"] = len(
+                chapter_path.read_text(encoding="utf-8")
+            )
+    write_json(task_paths.completed_chapters_path, state)

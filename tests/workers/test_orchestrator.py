@@ -78,7 +78,7 @@ def test_stage2_warn_route_revises_and_writes_revision_report(tmp_path: Path) ->
     config = _config(tmp_path, chapter_target=3)
     paths = TaskPaths.from_root(Path(config.task_dir))
     run_stage1(config=config, task_paths=paths)
-    backend = SequenceBackend([f"正文含有{BANNED_PHRASES[0]}需要修订\n"] * 3)
+    backend = SequenceBackend([f"正文含有{BANNED_PHRASES[0]}需要修订{'正文' * 600}\n"] * 3)
 
     result = run_stage2_batch(
         config=config,
@@ -100,7 +100,7 @@ def test_stage2_fail_route_rewrites_until_pass(tmp_path: Path) -> None:
     config = _config(tmp_path, chapter_target=3)
     paths = TaskPaths.from_root(Path(config.task_dir))
     run_stage1(config=config, task_paths=paths)
-    backend = SequenceBackend(["hello world\n", "hello world\n", "干净正文\n"])
+    backend = SequenceBackend(["hello world\n", "hello world\n", "干净正文" * 400])
 
     result = run_stage2_batch(
         config=config,
